@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Black">
+    <option name="sdkName" value="Employee_Information" />
+  </component>
+  <component name="ProjectRootManager" version="2" project-jdk-name="Employee_Information" project-jdk-type="Python SDK" />
+</project>

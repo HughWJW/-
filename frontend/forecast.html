@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能数据预测 - 装维随销管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .forecast-card {
+            border-left: 5px solid var(--primary-color);
+        }
+        .prediction-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary-color);
+        }
+        .trend-up { color: var(--success-color); }
+        .trend-down { color: var(--danger-color); }
+        .trend-stable { color: var(--warning-color); }
+        .stat-label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+        .stat-value { font-size: 1.25rem; font-weight: 700; }
+        .confidence-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, rgba(76,201,240,0.3), rgba(67,97,238,0.8), rgba(76,201,240,0.3));
+        }
+        .product-forecast-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .product-forecast-item:last-child { border-bottom: none; }
+        .trend-indicator {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        .trend-accelerating { background: #4caf50; }
+        .trend-decelerating { background: #f44336; }
+        .trend-stable { background: #ff9800; }
+        .snapshot-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .model-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            background: #e8f0fe;
+            color: #4361ee;
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <a href="#" class="sidebar-brand">装维随销业务管理</a>
+        <ul class="sidebar-nav">
+            <li><a class="nav-link" href="staff.html">业务明细</a></li>
+            <li><a class="nav-link" href="charts.html">数据分析大屏</a></li>
+            <li><a class="nav-link" href="leaderboard.html">业绩龙虎榜</a></li>
+            <li><a class="nav-link active" href="forecast.html">智能数据预测</a></li>
+        </ul>
+    </div>
+
+    <div class="main-content">
+        <div class="container-fluid">
+            <div class="row mb-3 align-items-center">
+                <div class="col">
+                    <h2 class="fw-bold">智能数据预测</h2>
+                    <p class="text-muted mb-0">基于多模型集成学习 + 历史趋势分析，智能预估月末达成情况</p>
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-outline-primary btn-sm me-2" onclick="takeSnapshot()" id="snapshot-btn">
+                        📸 记录今日快照
+                    </button>
+                    <span class="text-muted small" id="snapshot-status"></span>
+                </div>
+            </div>
+
+            <div class="row mb-4" id="summary-cards"></div>
+
+            <div class="row mb-4">
+                <div class="col-lg-8">
+                    <div class="card h-100">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">各区县 <span class="current-month-text"></span> 月末业务量预测对比</h5>
+                            <span class="badge bg-light text-muted">集成模型</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" style="height: 380px;">
+                                <canvas id="forecastChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <h5 class="card-title mb-0">分产品月末预测</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" style="height: 340px;">
+                                <canvas id="productChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="card-title mb-0">历史趋势与预测曲线</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" style="height: 350px;">
+                                <canvas id="trendChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">详细预测清单</h5>
+                            <div>
+                                <span class="model-tag">线性回归 25%</span>
+                                <span class="model-tag">指数平滑 20%</span>
+                                <span class="model-tag">加权移动平均 20%</span>
+                                <span class="model-tag">近期趋势 25%</span>
+                                <span class="model-tag">简单日均 10%</span>
+                            </div>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>区县</th>
+                                            <th>当前累计</th>
+                                            <th>日均产出</th>
+                                            <th>月末预估</th>
+                                            <th>68%置信区间</th>
+                                            <th>95%置信区间</th>
+                                            <th>增长趋势</th>
+                                            <th>近期变化</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="forecast-table"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="card-title mb-0">预测模型说明</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">📈 线性回归</h6>
+                                        <p class="small text-muted mb-0">对历史累计值做最小二乘拟合，预测线性趋势下的月末值。适合稳定增长场景。</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">📊 指数平滑</h6>
+                                        <p class="small text-muted mb-0">赋予近期数据更高权重（α=0.3），对趋势变化响应更快。适合波动场景。</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">⚖️ 加权移动平均</h6>
+                                        <p class="small text-muted mb-0">取最近5天日均产出，越近权重越大（线性加权）。对短期变化敏感。</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">🔥 近期趋势</h6>
+                                        <p class="small text-muted mb-0">仅取最近3天日均产出做预测，捕捉最新业务动态。</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">🧠 集成模型</h6>
+                                        <p class="small text-muted mb-0">加权综合5种模型，降低单一模型偏差。置信区间反映模型间一致性。</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <h6 class="fw-bold">📋 数据要求</h6>
+                                        <p class="small text-muted mb-0">至少需要2天历史快照才能启用智能预测。快照越多，预测越准确。</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        const PRODUCT_NAMES = {
+            'broadband': '宽带', 'sim_card': '号卡', 'family_share': '全家享',
+            'home_security': '看家宝', 'watch_anytime': '随心看',
+            'audio_visual_elf': '视听精灵', 'data_worry_free': '流量无忧'
+        };
+
+        const PRODUCT_COLORS = [
+            'rgba(67, 97, 238, 0.7)',
+            'rgba(76, 201, 240, 0.7)',
+            'rgba(255, 152, 0, 0.7)',
+            'rgba(76, 175, 80, 0.7)',
+            'rgba(156, 39, 176, 0.7)',
+            'rgba(233, 30, 99, 0.7)',
+            'rgba(0, 188, 212, 0.7)'
+        ];
+
+        const CHART_COLORS = [
+            'rgba(67, 97, 238, 1)',
+            'rgba(76, 201, 240, 1)',
+            'rgba(255, 152, 0, 1)',
+            'rgba(76, 175, 80, 1)',
+            'rgba(156, 39, 176, 1)',
+            'rgba(233, 30, 99, 1)',
+            'rgba(0, 188, 212, 1)'
+        ];
+
+        let forecastChart = null;
+        let productChart = null;
+        let trendChart = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const month = (new Date().getMonth() + 1) + '月';
+            document.querySelectorAll('.current-month-text').forEach(el => el.innerText = month);
+            await checkSnapshotStatus();
+            await loadForecast();
+        });
+
+        async function checkSnapshotStatus() {
+            try {
+                const status = await api.getSnapshotStatus();
+                const el = document.getElementById('snapshot-status');
+                if (status.last_snapshot_date) {
+                    el.innerHTML = `<span class="badge bg-success">最近快照: ${status.last_snapshot_date}</span>
+                                    <span class="text-muted ms-1">共 ${status.snapshot_count} 次</span>`;
+                } else {
+                    el.innerHTML = '<span class="badge bg-warning">暂无快照</span>';
+                }
+            } catch (e) {
+                console.error('获取快照状态失败:', e);
+            }
+        }
+
+        async function takeSnapshot() {
+            const btn = document.getElementById('snapshot-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 快照中...';
+            try {
+                const result = await api.takeSnapshot();
+                alert(result.message);
+                await checkSnapshotStatus();
+                await loadForecast();
+            } catch (e) {
+                alert('快照失败: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '📸 记录今日快照';
+            }
+        }
+
+        async function loadForecast() {
+            const data = await api.getForecast();
+            renderSummaryCards(data);
+            renderForecastChart(data);
+            renderProductChart(data);
+            renderTrendChart(data);
+            renderForecastTable(data);
+        }
+
+        function renderSummaryCards(data) {
+            const totalForecast = data.reduce((sum, d) => sum + d.month_end_forecast, 0);
+            const totalCurrent = data.reduce((sum, d) => sum + d.current_total, 0);
+            const daysRemaining = data[0] ? data[0].days_remaining : 0;
+
+            const acceleratingCount = data.filter(d => d.trend === 'accelerating').length;
+            const deceleratingCount = data.filter(d => d.trend === 'decelerating').length;
+
+            let overallTrend = 'stable';
+            if (acceleratingCount > deceleratingCount && acceleratingCount > data.length / 3) overallTrend = 'accelerating';
+            if (deceleratingCount > acceleratingCount && deceleratingCount > data.length / 3) overallTrend = 'decelerating';
+
+            const trendLabel = { 'accelerating': '📈 加速增长', 'decelerating': '📉 增速放缓', 'stable': '➡️ 平稳发展' };
+            const trendClass = { 'accelerating': 'trend-up', 'decelerating': 'trend-down', 'stable': 'trend-stable' };
+
+            const avgCILow = data.reduce((sum, d) => sum + (d.forecast_detail.confidence_95_low || d.month_end_forecast), 0);
+            const avgCIHigh = data.reduce((sum, d) => sum + (d.forecast_detail.confidence_95_high || d.month_end_forecast), 0);
+            const modelStd = data.reduce((sum, d) => sum + (d.forecast_detail.model_std || 0), 0) / Math.max(data.length, 1);
+
+            document.getElementById('summary-cards').innerHTML = `
+                <div class="col-xl-3 col-md-6 mb-3">
+                    <div class="card stats-card h-100">
+                        <div class="card-body p-4">
+                            <div class="stat-label">月末预估总量</div>
+                            <div class="prediction-value">${totalForecast.toLocaleString()}</div>
+                            <div class="d-flex align-items-center mt-2">
+                                <span class="text-muted small">当前: ${totalCurrent.toLocaleString()}</span>
+                                <span class="ms-auto badge bg-info">剩余 ${daysRemaining} 天</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3">
+                    <div class="card stats-card h-100">
+                        <div class="card-body p-4">
+                            <div class="stat-label">95% 置信区间</div>
+                            <div class="stat-value">${avgCILow.toLocaleString()} ~ ${avgCIHigh.toLocaleString()}</div>
+                            <div class="confidence-bar mt-2" style="width:100%"></div>
+                            <small class="text-muted">模型标准差: ${modelStd.toFixed(0)}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3">
+                    <div class="card stats-card h-100">
+                        <div class="card-body p-4">
+                            <div class="stat-label">增长趋势</div>
+                            <div class="stat-value ${trendClass[overallTrend]}">${trendLabel[overallTrend]}</div>
+                            <small class="text-muted">
+                                加速: ${acceleratingCount} 个区县 | 减速: ${deceleratingCount} 个区县
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3">
+                    <div class="card stats-card h-100">
+                        <div class="card-body p-4">
+                            <div class="stat-label">预测模型数</div>
+                            <div class="stat-value">5 种集成</div>
+                            <small class="text-muted">线性回归 + 指数平滑 + 加权MA + 近期趋势 + 简单日均</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderForecastChart(data) {
+            const ctx = document.getElementById('forecastChart').getContext('2d');
+            if (forecastChart) forecastChart.destroy();
+
+            forecastChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.district),
+                    datasets: [
+                        {
+                            label: '当前累计',
+                            data: data.map(d => d.current_total),
+                            backgroundColor: 'rgba(67, 97, 238, 0.5)',
+                            borderColor: 'rgba(67, 97, 238, 1)',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        },
+                        {
+                            label: '月末预估 (集成模型)',
+                            data: data.map(d => d.month_end_forecast),
+                            backgroundColor: 'rgba(76, 201, 240, 0.7)',
+                            borderColor: 'rgba(76, 201, 240, 1)',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: function(ctx) {
+                                    const d = data[ctx.dataIndex];
+                                    if (d.forecast_detail.model_std > 0) {
+                                        return `68%CI: ${d.forecast_detail.confidence_68_low}~${d.forecast_detail.confidence_68_high}`;
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, title: { display: true, text: '业务量' } }
+                    }
+                }
+            });
+        }
+
+        function renderProductChart(data) {
+            const ctx = document.getElementById('productChart').getContext('2d');
+            if (productChart) productChart.destroy();
+
+            const totalProductForecasts = {};
+            for (const col of Object.keys(PRODUCT_NAMES)) {
+                totalProductForecasts[col] = data.reduce((sum, d) => sum + (d.product_forecasts[col] || 0), 0);
+            }
+
+            const entries = Object.entries(totalProductForecasts).sort((a, b) => b[1] - a[1]);
+
+            productChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: entries.map(e => PRODUCT_NAMES[e[0]]),
+                    datasets: [{
+                        label: '月末预估',
+                        data: entries.map(e => e[1]),
+                        backgroundColor: PRODUCT_COLORS,
+                        borderColor: CHART_COLORS,
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderTrendChart(data) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            if (trendChart) trendChart.destroy();
+
+            const topDistricts = [...data]
+                .sort((a, b) => b.current_total - a.current_total)
+                .slice(0, 5);
+
+            const datasets = [];
+            const districtColors = [
+                'rgba(67, 97, 238, 1)',
+                'rgba(76, 201, 240, 1)',
+                'rgba(255, 152, 0, 1)',
+                'rgba(76, 175, 80, 1)',
+                'rgba(156, 39, 176, 1)'
+            ];
+
+            const allDates = new Set();
+            topDistricts.forEach(d => {
+                d.snapshot_dates.forEach(date => allDates.add(date));
+            });
+
+            const today = new Date();
+            const month = today.getMonth();
+            const year = today.getFullYear();
+            const lastDay = new Date(year, month + 1, 0).getDate();
+
+            for (let day = 1; day <= lastDay; day++) {
+                const d = new Date(year, month, day);
+                const dateStr = d.getFullYear() + '-' +
+                    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(d.getDate()).padStart(2, '0');
+                allDates.add(dateStr);
+            }
+
+            const sortedDates = [...allDates].sort();
+
+            topDistricts.forEach((d, i) => {
+                const dateMap = {};
+                d.snapshot_dates.forEach((date, idx) => {
+                    dateMap[date] = d.snapshot_totals[idx];
+                });
+
+                const values = sortedDates.map(date => dateMap[date] || null);
+
+                const lastActualIdx = d.snapshot_dates.length - 1;
+                const lastActualDate = d.snapshot_dates[lastActualIdx];
+                const lastActualDateIdx = sortedDates.indexOf(lastActualDate);
+
+                const actualValues = values.map((v, idx) => idx <= lastActualDateIdx ? v : null);
+
+                datasets.push({
+                    label: d.district + ' (实际)',
+                    data: actualValues,
+                    borderColor: districtColors[i],
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    spanGaps: false
+                });
+
+                const predictedValues = values.map((v, idx) => {
+                    if (idx <= lastActualDateIdx) return null;
+                    const totalDays = lastActualDateIdx + 1;
+                    const remainingFromHere = sortedDates.length - 1 - idx;
+                    const pastValues = d.snapshot_totals;
+                    if (pastValues.length >= 2) {
+                        const incs = [pastValues[0]];
+                        for (let j = 1; j < pastValues.length; j++) incs.push(pastValues[j] - pastValues[j-1]);
+                        const wmaInc = incs.length > 1 ? incs.reduce((a,b,i) => a + b*(i+1), 0) / (incs.length*(incs.length+1)/2) : incs[0];
+                        return Math.round(pastValues[pastValues.length-1] + wmaInc * (idx - lastActualDateIdx));
+                    }
+                    return null;
+                });
+
+                datasets.push({
+                    label: d.district + ' (预测)',
+                    data: predictedValues,
+                    borderColor: districtColors[i],
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [6, 3],
+                    pointRadius: 0,
+                    spanGaps: false
+                });
+            });
+
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: sortedDates, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    if (ctx.raw === null) return '';
+                                    return ctx.dataset.label + ': ' + ctx.raw;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: '日期' },
+                            ticks: { maxTicksLimit: 15 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '累计业务量' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderForecastTable(data) {
+            const tbody = document.getElementById('forecast-table');
+            const trendIcons = {
+                'accelerating': '<span class="trend-indicator trend-accelerating"></span><span class="trend-up">加速增长</span>',
+                'decelerating': '<span class="trend-indicator trend-decelerating"></span><span class="trend-down">增速放缓</span>',
+                'stable': '<span class="trend-indicator trend-stable"></span><span class="trend-stable">平稳发展</span>'
+            };
+
+            tbody.innerHTML = data.map(d => {
+                const fd = d.forecast_detail;
+                const growthIcon = d.growth_rate > 5 ? '📈' : (d.growth_rate < -5 ? '📉' : '➡️');
+                const growthClass = d.growth_rate > 5 ? 'trend-up' : (d.growth_rate < -5 ? 'trend-down' : '');
+
+                return `
+                    <tr>
+                        <td><span class="fw-bold">${d.district}</span></td>
+                        <td>${d.current_total.toLocaleString()}</td>
+                        <td>${d.daily_avg} /天</td>
+                        <td class="text-primary fw-bold fs-5">${d.month_end_forecast.toLocaleString()}</td>
+                        <td><small class="text-muted">${fd.confidence_68_low} ~ ${fd.confidence_68_high}</small></td>
+                        <td><small class="text-muted">${fd.confidence_95_low} ~ ${fd.confidence_95_high}</small></td>
+                        <td>${trendIcons[d.trend] || trendIcons['stable']}</td>
+                        <td class="${growthClass}">${growthIcon} ${d.growth_rate > 0 ? '+' : ''}${d.growth_rate}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>

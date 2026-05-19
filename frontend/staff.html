@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>装维人员明细 - 装维随销管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <a href="#" class="sidebar-brand">装维随销业务管理</a>
+        <ul class="sidebar-nav">
+            <li><a class="nav-link active" href="staff.html">业务明细</a></li>
+            <li><a class="nav-link" href="charts.html">数据分析大屏</a></li>
+            <li><a class="nav-link" href="leaderboard.html">业绩龙虎榜</a></li>
+            <li><a class="nav-link" href="forecast.html">智能数据预测</a></li>
+        </ul>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <div class="container-fluid">
+            <div class="row mb-3">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <form id="filterForm" class="row g-3">
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control" id="filterDistrict" placeholder="搜索区县...">
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control" id="filterName" placeholder="搜索姓名...">
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <button type="button" class="btn btn-secondary" onclick="loadData()">查询</button>
+                                    <button type="button" class="btn btn-warning text-white" onclick="document.getElementById('importFile').click()">导入Excel</button>
+                                    <input type="file" id="importFile" hidden accept=".xlsx, .xls" onchange="handleImport(this)">
+                                    <button type="button" class="btn btn-info text-white" onclick="api.exportStaff()">导出Excel</button>
+                                    <button type="button" class="btn btn-outline-danger" onclick="handleClear()">清空数据</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="card-title mb-0">装维人员业务明细列表</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle" id="staffTable">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>区县</th>
+                                            <th>网格支撑中心</th>
+                                            <th>姓名</th>
+                                            <th>考核笔数</th>
+                                            <th>宽带</th>
+                                            <th>号卡</th>
+                                            <th>全家享</th>
+                                            <th>看家宝</th>
+                                            <th>随心看</th>
+                                            <th>视听精灵</th>
+                                            <th>流量无忧</th>
+                                            <th>总计</th>
+                                            <th>扣款</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', loadData);
+
+        async function loadData() {
+            const params = {
+                district: document.getElementById('filterDistrict').value,
+                name: document.getElementById('filterName').value
+            };
+            const data = await api.getStaff(params);
+            const tbody = document.querySelector('#staffTable tbody');
+            tbody.innerHTML = '';
+            data.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.district}</td>
+                        <td>${item.grid_center || '-'}</td>
+                        <td>${item.staff_name}</td>
+                        <td>${item.assessment_count || 0}</td>
+                        <td>${item.broadband}</td>
+                        <td>${item.sim_card}</td>
+                        <td>${item.family_share}</td>
+                        <td>${item.home_security}</td>
+                        <td>${item.watch_anytime || 0}</td>
+                        <td>${item.audio_visual_elf || 0}</td>
+                        <td>${item.data_worry_free || 0}</td>
+                        <td>${item.total_count}</td>
+                        <td class="text-danger">${item.deduction}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function handleImport(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            if (confirm(`确定导入文件 "${file.name}" 吗？`)) {
+                const res = await api.importStaff(file);
+                alert(res.message);
+                loadData();
+            }
+            input.value = ''; // 清空选择
+         }
+
+         async function handleClear() {
+             if (confirm('警告：这将永久删除所有装维人员业务数据！确定继续吗？')) {
+                 const res = await api.clearStaff();
+                 alert(res.message);
+                 loadData();
+             }
+         }
+     </script>
+</body>
+</html>

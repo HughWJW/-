@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据可视化 - 装维随销管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            transition: all 0.5s ease;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        .chart-container.loaded {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <a href="#" class="sidebar-brand">装维随销业务管理</a>
+        <ul class="sidebar-nav">
+            <li><a class="nav-link" href="staff.html">业务明细</a></li>
+            <li><a class="nav-link active" href="charts.html">数据分析大屏</a></li>
+            <li><a class="nav-link" href="leaderboard.html">业绩龙虎榜</a></li>
+            <li><a class="nav-link" href="forecast.html">智能数据预测</a></li>
+        </ul>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <div class="container-fluid">
+            <!-- 统计卡片 (第一排) -->
+            <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white stats-card">
+                    <div class="card-body text-center">
+                        <h6>业务总量</h6>
+                        <h2 id="stat-total">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white stats-card">
+                    <div class="card-body text-center">
+                        <h6>全家享总量</h6>
+                        <h2 id="stat-family">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white stats-card">
+                    <div class="card-body text-center">
+                        <h6>宽带总量</h6>
+                        <h2 id="stat-broadband">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-white stats-card">
+                    <div class="card-body text-center">
+                        <h6>号卡总量</h6>
+                        <h2 id="stat-sim">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计卡片 (第二排) -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card border-primary stats-card">
+                    <div class="card-body text-center">
+                        <h6 class="text-primary">看家宝</h6>
+                        <h3 id="stat-security">0</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-info stats-card">
+                    <div class="card-body text-center">
+                        <h6 class="text-info">随心看</h6>
+                        <h3 id="stat-watch">0</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-success stats-card">
+                    <div class="card-body text-center">
+                        <h6 class="text-success">视听精灵</h6>
+                        <h3 id="stat-elf">0</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-warning stats-card">
+                    <div class="card-body text-center">
+                        <h6 class="text-warning">流量无忧</h6>
+                        <h3 id="stat-worryfree">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- 业务占比饼图 -->
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">业务结构占比</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="pieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- 区县业务排名柱状图 -->
+            <div class="col-md-8">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">各区县业务总量对比</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <!-- 员工业绩 Top 10 -->
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">个人业绩 Top 10 (总计)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="staffChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- 区县扣款分析 -->
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">各区县总扣款分析</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="deductionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="text-center mt-4 mb-4">
+        <p class="text-muted">数据更新时间：<span id="last-update-time">-</span></p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', initCharts);
+
+        async function initCharts() {
+            const data = await api.getStats();
+            
+            // 更新统计卡片
+            document.getElementById('stat-total').innerText = data.total_summary.total;
+            document.getElementById('stat-family').innerText = data.total_summary.family_share;
+            document.getElementById('stat-broadband').innerText = data.total_summary.broadband;
+            document.getElementById('stat-sim').innerText = data.total_summary.sim_card;
+            document.getElementById('stat-security').innerText = data.total_summary.home_security;
+            document.getElementById('stat-watch').innerText = data.total_summary.watch_anytime;
+            document.getElementById('stat-elf').innerText = data.total_summary.audio_visual_elf;
+            document.getElementById('stat-worryfree').innerText = data.total_summary.data_worry_free;
+
+            // 更新时间
+            document.getElementById('last-update-time').innerText = new Date().toLocaleString();
+
+            // 1. 业务结构占比饼图
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            new Chart(pieCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['全家享', '宽带', '号卡', '看家宝', '随心看', '视听精灵', '流量无忧'],
+                    datasets: [{
+                        data: [
+                            data.total_summary.family_share,
+                            data.total_summary.broadband,
+                            data.total_summary.sim_card,
+                            data.total_summary.home_security,
+                            data.total_summary.watch_anytime,
+                            data.total_summary.audio_visual_elf,
+                            data.total_summary.data_worry_free
+                        ],
+                        backgroundColor: ['#198754', '#0d6efd', '#0dcaf0', '#ffc107', '#fd7e14', '#6610f2', '#6f42c1']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // 2. 各区县业务总量对比柱状图
+            const barCtx = document.getElementById('barChart').getContext('2d');
+            new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.district_ranking.map(item => item.district),
+                    datasets: [{
+                        label: '业务总量',
+                        data: data.district_ranking.map(item => item.total),
+                        backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                        borderColor: '#0d6efd',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // 3. 个人业绩 Top 10 柱状图
+            const staffCtx = document.getElementById('staffChart').getContext('2d');
+            new Chart(staffCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.staff_top10.map(item => item.staff_name),
+                    datasets: [{
+                        label: '个人总计业务量',
+                        data: data.staff_top10.map(item => item.total_count),
+                        backgroundColor: 'rgba(25, 135, 84, 0.7)',
+                        borderColor: '#198754',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // 横向柱状图
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // 4. 区县扣款分析饼图/环形图
+            const deductionCtx = document.getElementById('deductionChart').getContext('2d');
+            new Chart(deductionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.deduction_analysis.map(item => item.district),
+                    datasets: [{
+                        data: data.deduction_analysis.map(item => item.amount),
+                        backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#20c997', '#0dcaf0', '#0d6efd', '#6610f2']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // 添加加载动画效果
+            document.querySelectorAll('.chart-container').forEach((el, index) => {
+                setTimeout(() => {
+                    el.classList.add('loaded');
+                }, index * 150);
+            });
+        }
+    </script>
+</body>
+</html>
